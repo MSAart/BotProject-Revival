@@ -133,6 +133,10 @@ async function handleMessage(supabase, message) {
       try {
         parsedTransaction = parsePurchaseMessage(message.body);
       } catch (error) {
+        console.error('Caption bukti tidak dapat diparse:', {
+          source: message.bodySource,
+          length: message.body.length,
+        });
         await reply(message, `Caption transaksi belum terbaca: ${error.message}`);
         return;
       }

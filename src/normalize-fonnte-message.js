@@ -14,11 +14,19 @@ function normalizeFonnteMessage(payload) {
   const chatId = groupId || sender;
   const senderPhone = member || sender;
   const mediaUrl = typeof payload.url === 'string' ? payload.url.trim() : '';
-  const caption = [payload.caption, payload.image?.caption, payload.media?.caption]
-    .find((value) => typeof value === 'string' && value.trim());
-  const body = caption
-    || (typeof payload.message === 'string' ? payload.message : '')
-    || (typeof payload.text === 'string' ? payload.text : '');
+  const textCandidates = [
+    ['caption', payload.caption],
+    ['image.caption', payload.image?.caption],
+    ['media.caption', payload.media?.caption],
+    ['message', payload.message],
+    ['text', payload.text],
+    ['text.body', payload.text?.body],
+    ['body', payload.body],
+    ['data.message', payload.data?.message],
+    ['data.caption', payload.data?.caption],
+  ].filter(([, value]) => typeof value === 'string' && value.trim());
+  const transactionCandidate = textCandidates.find(([, value]) => /transaksi/i.test(value) && /list\s+item/i.test(value));
+  const [bodySource = '', body = ''] = transactionCandidate || textCandidates[0] || [];
   const extension = String(payload.extension || payload.filename?.split('.').pop() || '')
     .replace(/^\./, '')
     .toLowerCase();
@@ -41,6 +49,7 @@ function normalizeFonnteMessage(payload) {
     contactName: String(payload.name || '').trim(),
     inboxId,
     body,
+    bodySource,
     type: mediaUrl ? 'image' : 'text',
     mediaUrl,
     extension,

@@ -16,6 +16,7 @@ test('normalizes a direct Fonnte text message', () => {
     contactName: 'Rani',
     inboxId: '123',
     body: 'Transaksi Beli#50',
+    bodySource: 'message',
     type: 'text',
     mediaUrl: '',
     extension: '',
@@ -51,6 +52,21 @@ test('reads an image caption from the separate Fonnte caption field', () => {
   });
 
   assert.equal(message.type, 'image');
+  assert.equal(message.body.startsWith('Transaksi ke 52'), true);
+});
+
+test('prefers the transaction caption when Fonnte sends separate media text fields', () => {
+  const message = normalizeFonnteMessage({
+    sender: '628123456789',
+    message: '📷',
+    data: {
+      caption: 'Transaksi ke 52\nList Item\n1. Brainrot | Gold | 1 Trait | 937.5m/s | 155.000',
+    },
+    url: 'https://files.fonnte.com/evidence.jpg',
+    extension: 'jpg',
+  });
+
+  assert.equal(message.bodySource, 'data.caption');
   assert.equal(message.body.startsWith('Transaksi ke 52'), true);
 });
 
