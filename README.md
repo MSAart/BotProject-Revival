@@ -24,7 +24,7 @@ Baris `Pembeli (Nama Kontak)` bersifat opsional. Nama pembeli disimpan dari nama
 
 ## Bukti transaksi
 
-Kirim foto dengan caption berisi format transaksi untuk mencatat transaksi dan bukti sekaligus. Bot juga menerima foto sebagai balasan (`Reply`) ke pesan transaksi yang sudah dicatat. Bot mengunduh foto dari WhatsApp, membatasi ukuran input 10 MB, memutar sesuai orientasi, mengecilkan sisi terpanjang hingga 1600 px, mengubahnya ke WebP, lalu menyimpan hasilnya di bucket privat Supabase Storage. Foto tanpa caption hanya disimpan jika membalas pesan transaksi yang dikenal. Bucket dan tabel metadata dibuat oleh migration bukti transaksi.
+Kirim foto dengan caption berisi format transaksi untuk mencatat transaksi dan bukti sekaligus. Baris nomor transaksi menerima format `Transaksi ke 51`, `Transaksi Beli#50`, `Transaksi Beli 50`, atau `Transaksi Beli Ke 50`. Bot juga menerima foto sebagai balasan (`Reply`) ke pesan transaksi yang sudah dicatat. Bot mengunduh foto dari WhatsApp, membatasi ukuran input 10 MB, memutar sesuai orientasi, mengecilkan sisi terpanjang hingga 1600 px, mengubahnya ke WebP, lalu menyimpan hasilnya di bucket privat Supabase Storage. Foto tanpa caption hanya disimpan jika membalas pesan transaksi yang dikenal. Bucket dan tabel metadata dibuat oleh migration bukti transaksi.
 
 Kirim `RIWAYAT` dari nomor WhatsApp yang sama untuk melihat lima transaksi terakhir dari nomor tersebut.
 

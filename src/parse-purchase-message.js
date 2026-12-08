@@ -4,6 +4,7 @@ const MAGNITUDES = {
   B: 1e9,
   T: 1e12,
 };
+const TRANSACTION_NUMBER_PATTERN = /^\s*Transaksi\s+(?:Beli(?:\s*#\s*|\s+(?:Ke\s+)?)|Ke\s+)(\d+)\s*$/i;
 
 function parseIncome(value) {
   const match = value.trim().match(/^(\d+(?:[.,]\d+)?)\s*([KMBT])?\s*(?:\/\s*s)?$/i);
@@ -59,16 +60,16 @@ function parsePurchaseMessage(message) {
 
   const lines = message.replace(/\r/g, '').split('\n');
   const buyerMatch = lines.find((line) => /^\s*Pembeli\s*\((.+)\)\s*$/i.test(line));
-  const transactionMatch = lines.find((line) => /^\s*Transaksi\s+ke\s+(\d+)\s*$/i.test(line));
+  const transactionMatch = lines.find((line) => TRANSACTION_NUMBER_PATTERN.test(line));
   const listStart = lines.findIndex((line) => /^\s*List Item\s*:\s*$/i.test(line));
 
-  if (!transactionMatch) throw new Error('Nomor transaksi tidak ditemukan. Gunakan format "Transaksi ke 51".');
+  if (!transactionMatch) throw new Error('Nomor transaksi tidak ditemukan. Gunakan format "Transaksi Beli#50", "Transaksi Beli 50", atau "Transaksi Beli Ke 50".');
   if (listStart < 0) throw new Error('Bagian "List Item:" tidak ditemukan.');
 
   const buyerName = buyerMatch
     ? buyerMatch.match(/^\s*Pembeli\s*\((.+)\)\s*$/i)[1].trim()
     : '';
-  const transactionNumber = Number(transactionMatch.match(/^\s*Transaksi\s+ke\s+(\d+)\s*$/i)[1]);
+  const transactionNumber = Number(transactionMatch.match(TRANSACTION_NUMBER_PATTERN)[1]);
   if (!Number.isSafeInteger(transactionNumber) || transactionNumber > 2_147_483_647) {
     throw new Error('Nomor transaksi tidak valid.');
   }

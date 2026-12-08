@@ -49,6 +49,13 @@ test('parses transactions without a buyer header', () => {
   });
 });
 
+test('accepts supported transaction purchase heading variants', () => {
+  for (const heading of ['Transaksi Beli#50', 'Transaksi Beli 50', 'Transaksi Beli Ke 50']) {
+    const message = `${heading}\nList Item:\n1. Brainrot | Ilahi | 1 Trait | 20 M/s | 10K`;
+    assert.equal(parsePurchaseMessage(message).transaction_number, 50, heading);
+  }
+});
+
 test('rejects item rows that do not contain exactly five fields', () => {
   assert.throws(
     () => parsePurchaseMessage('Pembeli (Rani)\nTransaksi ke 1\nList Item:\n1. Brainrot | Ilahi | 1 Trait | 20 M/s'),
