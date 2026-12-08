@@ -128,12 +128,11 @@ async function handleMessage(supabase, message) {
   if (!message.chatId) return;
 
   if (message.type === 'attachment_unavailable') {
-    console.warn('Fonnte mengirim notifikasi media tanpa URL file:', {
+    console.info('Mengabaikan event foto Fonnte tanpa URL attachment; teks/caption transaksi diproses melalui event terpisah jika tersedia:', {
       source: message.bodySource,
       inboxId: message.inboxId,
       extension: message.extension,
     });
-    await reply(message, 'Fonnte mengirim notifikasi foto tetapi tidak menyertakan file. Aktifkan fitur penerimaan attachment/webhook media pada device atau paket Fonnte, lalu kirim ulang foto dengan caption transaksi.');
     return;
   }
 

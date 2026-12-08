@@ -91,6 +91,21 @@ test('reads an image caption from the separate Fonnte caption field', () => {
   assert.equal(message.body.startsWith('Transaksi ke 52'), true);
 });
 
+test('treats a transaction caption without an attachment URL as text-only input', () => {
+  const message = normalizeFonnteMessage({
+    sender: '628123456789',
+    message: 'Transaksi ke 52\nList Item:\n1. Brainrot | Gold | 1 Trait | 937.5m/s | 155.000',
+    url: '',
+    extension: '',
+    inboxid: 789,
+    msgid: 'image-caption-52',
+  });
+
+  assert.equal(message.type, 'text');
+  assert.equal(message.bodySource, 'message');
+  assert.equal(message.body.startsWith('Transaksi ke 52'), true);
+});
+
 test('prefers the transaction caption when Fonnte sends separate media text fields', () => {
   const message = normalizeFonnteMessage({
     sender: '628123456789',

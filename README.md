@@ -24,7 +24,7 @@ Baris `Pembeli (Nama Kontak)` bersifat opsional. Nama pembeli disimpan dari nama
 
 ## Bukti transaksi
 
-Kirim foto dengan caption berisi format transaksi untuk mencatat transaksi dan bukti sekaligus. Baris nomor transaksi menerima format `Transaksi ke 51`, `Transaksi Beli#50`, `Transaksi Beli 50`, atau `Transaksi Beli Ke 50`. Fonnte harus mengirim URL lampiran pada webhook; fitur penerimaan attachment mengikuti dukungan paket/device Fonnte. Bot mengunduh foto, membatasi ukuran input 10 MB, memutar sesuai orientasi, mengecilkan sisi terpanjang hingga 1600 px, mengubahnya ke WebP, lalu menyimpan hasilnya di bucket privat Supabase Storage.
+Kirim foto dengan caption berisi format transaksi untuk mencatat transaksi. Baris nomor transaksi menerima format `Transaksi ke 51`, `Transaksi Beli#50`, `Transaksi Beli 50`, atau `Transaksi Beli Ke 50`. Jika Fonnte mengirim URL lampiran, bot mengompres dan menyimpan foto ke bucket privat Supabase Storage. Jika paket/device tidak meneruskan file, event foto diabaikan tanpa error dan caption/teks transaksi tetap dicatat saat Fonnte mengirimkannya; pada kondisi ini file foto tidak tersimpan sebagai evidence.
 
 Kirim `RIWAYAT` dari nomor WhatsApp yang sama untuk melihat lima transaksi terakhir dari nomor tersebut.
 
