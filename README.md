@@ -5,7 +5,7 @@ Backend webhook WhatsApp Cloud API berbasis Next.js untuk mencatat pembelian ite
 ## Menjalankan
 
 1. Salin `.env.example` menjadi `.env.local`, lalu isi kredensial Supabase dan Meta WhatsApp Cloud API. Jangan commit file yang berisi secret.
-2. Jalankan SQL pada `supabase/migrations/202612080001_create_purchase_log.sql` di Supabase SQL Editor.
+2. Jalankan SQL migration `202612080001_create_purchase_log.sql` dan `202612080002_add_transaction_evidence.sql` di Supabase SQL Editor.
 3. Jalankan `npm install` lalu `npm run dev`.
 4. Atur callback URL Meta ke `https://<host>/api/whatsapp/webhook`, gunakan nilai `WHATSAPP_VERIFY_TOKEN`, lalu aktifkan subscription webhook `messages`.
 
@@ -21,6 +21,10 @@ List Item:
 ```
 
 Baris `Pembeli (Nama Kontak)` bersifat opsional. Nama pembeli disimpan dari nama profil WhatsApp yang disertakan Meta; jika nama tidak tersedia, bot menyimpan nomor pengirim. Nama profil belum tentu sama dengan nama kontak lokal yang tersimpan di ponsel. Urutan kolom item wajib `Nama Brainrot | Mutasi | Trait | Income | Harga Beli`. Income dinormalisasi ke nilai per detik dan harga ke bilangan dasar; `K`, `M`, `B`, dan `T` didukung. Titik/koma ribuan tanpa suffix harga dibaca sebagai pemisah ribuan.
+
+## Bukti transaksi
+
+Kirim foto dengan caption berisi format transaksi untuk mencatat transaksi dan bukti sekaligus. Bot juga menerima foto sebagai balasan (`Reply`) ke pesan transaksi yang sudah dicatat. Bot mengunduh foto dari WhatsApp, membatasi ukuran input 10 MB, memutar sesuai orientasi, mengecilkan sisi terpanjang hingga 1600 px, mengubahnya ke WebP, lalu menyimpan hasilnya di bucket privat Supabase Storage. Foto tanpa caption hanya disimpan jika membalas pesan transaksi yang dikenal. Bucket dan tabel metadata dibuat oleh migration bukti transaksi.
 
 Kirim `RIWAYAT` dari nomor WhatsApp yang sama untuk melihat lima transaksi terakhir dari nomor tersebut.
 
