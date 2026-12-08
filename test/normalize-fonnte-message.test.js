@@ -43,6 +43,42 @@ test('normalizes a Fonnte group message with an attached image caption', () => {
   assert.equal(message.mediaUrl, 'https://files.fonnte.com/evidence.jpg');
 });
 
+test('identifies Fonnte non-text events with no downloadable attachment', () => {
+  const message = normalizeFonnteMessage({
+    sender: '62895602373156',
+    name: 'MUHAMMAD SYARIF HIDAYAT',
+    message: 'non-text message',
+    pesan: 'non-text message',
+    text: 'non-button message',
+    type: 'text',
+    url: '',
+    extension: '',
+    filename: '',
+    inboxid: 264614215,
+    msgid: '3A8E19CE176EC33A1695',
+  });
+
+  assert.equal(message.id, '3A8E19CE176EC33A1695');
+  assert.equal(message.type, 'attachment_unavailable');
+  assert.equal(message.contactName, 'MUHAMMAD SYARIF HIDAYAT');
+  assert.equal(message.mediaUrl, '');
+});
+
+test('normalizes the exact Fonnte text-only transaction field names', () => {
+  const message = normalizeFonnteMessage({
+    sender: '62895602373156',
+    name: 'MUHAMMAD SYARIF HIDAYAT',
+    message: 'Transaksi ke 53\nList Item:\n1.⁠ ⁠Dragon Ceneloni | none | 1 Trait | 875m/s | 155.000',
+    inboxid: 264613916,
+    msgid: '3A50EE8C69801FBCF82D',
+    type: 'text',
+  });
+
+  assert.equal(message.id, '3A50EE8C69801FBCF82D');
+  assert.equal(message.type, 'text');
+  assert.equal(message.body.startsWith('Transaksi ke 53'), true);
+});
+
 test('reads an image caption from the separate Fonnte caption field', () => {
   const message = normalizeFonnteMessage({
     sender: '628123456789',
