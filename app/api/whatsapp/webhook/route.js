@@ -130,7 +130,7 @@ async function handleMessage(supabase, message) {
   const { data, error } = await supabase.rpc('record_purchase_transaction', {
     p_whatsapp_message_id: message.id,
     p_sender_phone: message.from,
-    p_buyer_name: transaction.buyer_name || message.contactName || message.from,
+    p_buyer_name: message.contactName?.trim() || message.from,
     p_transaction_number: transaction.transaction_number,
     p_raw_message: message.body,
     p_items: transaction.items,

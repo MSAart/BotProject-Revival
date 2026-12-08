@@ -31,6 +31,24 @@ test('parses transaction details and normalizes income and price', () => {
   });
 });
 
+test('parses transactions without a buyer header', () => {
+  const message = 'Transaksi ke 52\nList Item:\n1. Brainrot | Ilahi | 1 Trait | 20 M/s | 10K';
+
+  assert.deepEqual(parsePurchaseMessage(message), {
+    buyer_name: '',
+    transaction_number: 52,
+    items: [
+      {
+        name: 'Brainrot',
+        mutation: 'Ilahi',
+        trait: '1 Trait',
+        income_per_second: 20_000_000,
+        purchase_price: 10_000,
+      },
+    ],
+  });
+});
+
 test('rejects item rows that do not contain exactly five fields', () => {
   assert.throws(
     () => parsePurchaseMessage('Pembeli (Rani)\nTransaksi ke 1\nList Item:\n1. Brainrot | Ilahi | 1 Trait | 20 M/s'),

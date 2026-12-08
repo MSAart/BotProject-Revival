@@ -14,14 +14,13 @@ Webhook memverifikasi signature Meta sebelum memproses pesan. Pesan pembelian ya
 ## Format pesan
 
 ```text
-Pembeli (Nama Kontak)
 Transaksi ke 51
 List Item:
 1. Dragon Ceneloni | Ilahi | 2 Trait | 1.2 b/s | 160.000
 2. Strawberry Elephant | Galaxy | 3 Trait | 850 M/s | 250K
 ```
 
-Urutan kolom item wajib `Nama Brainrot | Mutasi | Trait | Income | Harga Beli`. Income dinormalisasi ke nilai per detik dan harga ke bilangan dasar; `K`, `M`, `B`, dan `T` didukung. Titik/koma ribuan tanpa suffix harga dibaca sebagai pemisah ribuan.
+Baris `Pembeli (Nama Kontak)` bersifat opsional. Nama pembeli disimpan dari nama profil WhatsApp yang disertakan Meta; jika nama tidak tersedia, bot menyimpan nomor pengirim. Nama profil belum tentu sama dengan nama kontak lokal yang tersimpan di ponsel. Urutan kolom item wajib `Nama Brainrot | Mutasi | Trait | Income | Harga Beli`. Income dinormalisasi ke nilai per detik dan harga ke bilangan dasar; `K`, `M`, `B`, dan `T` didukung. Titik/koma ribuan tanpa suffix harga dibaca sebagai pemisah ribuan.
 
 Kirim `RIWAYAT` dari nomor WhatsApp yang sama untuk melihat lima transaksi terakhir dari nomor tersebut.
 

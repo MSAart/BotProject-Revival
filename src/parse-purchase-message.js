@@ -62,13 +62,13 @@ function parsePurchaseMessage(message) {
   const transactionMatch = lines.find((line) => /^\s*Transaksi\s+ke\s+(\d+)\s*$/i.test(line));
   const listStart = lines.findIndex((line) => /^\s*List Item\s*:\s*$/i.test(line));
 
-  if (!buyerMatch) throw new Error('Nama pembeli tidak ditemukan. Gunakan format "Pembeli (Nama Kontak)".');
   if (!transactionMatch) throw new Error('Nomor transaksi tidak ditemukan. Gunakan format "Transaksi ke 51".');
   if (listStart < 0) throw new Error('Bagian "List Item:" tidak ditemukan.');
 
-  const buyerName = buyerMatch.match(/^\s*Pembeli\s*\((.+)\)\s*$/i)[1].trim();
+  const buyerName = buyerMatch
+    ? buyerMatch.match(/^\s*Pembeli\s*\((.+)\)\s*$/i)[1].trim()
+    : '';
   const transactionNumber = Number(transactionMatch.match(/^\s*Transaksi\s+ke\s+(\d+)\s*$/i)[1]);
-  if (!buyerName) throw new Error('Nama pembeli tidak boleh kosong.');
   if (!Number.isSafeInteger(transactionNumber) || transactionNumber > 2_147_483_647) {
     throw new Error('Nomor transaksi tidak valid.');
   }
