@@ -61,10 +61,10 @@ function parsePurchaseMessage(message) {
   const lines = message.replace(/\r/g, '').split('\n');
   const buyerMatch = lines.find((line) => /^\s*Pembeli\s*\((.+)\)\s*$/i.test(line));
   const transactionMatch = lines.find((line) => TRANSACTION_NUMBER_PATTERN.test(line));
-  const listStart = lines.findIndex((line) => /^\s*List Item\s*:\s*$/i.test(line));
+  const listStart = lines.findIndex((line) => /^\s*List\s+Item\s*:?\s*$/i.test(line));
 
   if (!transactionMatch) throw new Error('Nomor transaksi tidak ditemukan. Gunakan format "Transaksi Beli#50", "Transaksi Beli 50", atau "Transaksi Beli Ke 50".');
-  if (listStart < 0) throw new Error('Bagian "List Item:" tidak ditemukan.');
+  if (listStart < 0) throw new Error('Bagian "List Item" tidak ditemukan.');
 
   const buyerName = buyerMatch
     ? buyerMatch.match(/^\s*Pembeli\s*\((.+)\)\s*$/i)[1].trim()

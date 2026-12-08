@@ -56,6 +56,13 @@ test('accepts supported transaction purchase heading variants', () => {
   }
 });
 
+test('accepts list item headers with or without a colon', () => {
+  for (const header of ['List Item:', 'List Item']) {
+    const message = `Transaksi Beli#50\n${header}\n1. Brainrot | Ilahi | 1 Trait | 20 M/s | 10K`;
+    assert.equal(parsePurchaseMessage(message).items.length, 1, header);
+  }
+});
+
 test('rejects item rows that do not contain exactly five fields', () => {
   assert.throws(
     () => parsePurchaseMessage('Pembeli (Rani)\nTransaksi ke 1\nList Item:\n1. Brainrot | Ilahi | 1 Trait | 20 M/s'),
