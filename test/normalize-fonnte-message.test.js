@@ -42,6 +42,18 @@ test('normalizes a Fonnte group message with an attached image caption', () => {
   assert.equal(message.mediaUrl, 'https://files.fonnte.com/evidence.jpg');
 });
 
+test('reads an image caption from the separate Fonnte caption field', () => {
+  const message = normalizeFonnteMessage({
+    sender: '628123456789',
+    url: 'https://files.fonnte.com/evidence.jpg',
+    extension: 'jpg',
+    caption: 'Transaksi ke 52\nList Item\n1. Brainrot | Gold | 1 Trait | 937.5m/s | 155.000',
+  });
+
+  assert.equal(message.type, 'image');
+  assert.equal(message.body.startsWith('Transaksi ke 52'), true);
+});
+
 test('ignores unsupported file types and empty events', () => {
   assert.equal(normalizeFonnteMessage({ sender: '628123456789', url: 'https://files.fonnte.com/file.pdf', extension: 'pdf' }), null);
   assert.equal(normalizeFonnteMessage({ sender: '628123456789', message: '' }), null);

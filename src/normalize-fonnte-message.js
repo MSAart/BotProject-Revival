@@ -13,10 +13,12 @@ function normalizeFonnteMessage(payload) {
     || (sender.endsWith('@g.us') ? sender : member ? sender : '');
   const chatId = groupId || sender;
   const senderPhone = member || sender;
-  const body = typeof payload.message === 'string'
-    ? payload.message
-    : typeof payload.text === 'string' ? payload.text : '';
   const mediaUrl = typeof payload.url === 'string' ? payload.url.trim() : '';
+  const caption = [payload.caption, payload.image?.caption, payload.media?.caption]
+    .find((value) => typeof value === 'string' && value.trim());
+  const body = caption
+    || (typeof payload.message === 'string' ? payload.message : '')
+    || (typeof payload.text === 'string' ? payload.text : '');
   const extension = String(payload.extension || payload.filename?.split('.').pop() || '')
     .replace(/^\./, '')
     .toLowerCase();

@@ -10,6 +10,7 @@ function normalizeTransactionLine(line) {
   return line
     .normalize('NFKC')
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/^[^\p{L}\p{N}]+/u, '')
     .replace(/^[\s>*_~`•-]+|[\s*_~`]+$/gu, '')
     .replace(/\u00A0/g, ' ')
     .trim();
