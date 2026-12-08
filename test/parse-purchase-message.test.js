@@ -62,6 +62,13 @@ test('accepts supported transaction purchase heading variants', () => {
   }
 });
 
+test('accepts formatted transaction headings with invisible characters', () => {
+  for (const heading of ['*Transaksi ke 52*', '> Transaksi ke 52', 'Transaksi\u200B ke 52', 'Transaksi\u00A0ke 52']) {
+    const message = `${heading}\nList Item\n1. Brainrot | Ilahi | 1 Trait | 20 M/s | 10K`;
+    assert.equal(parsePurchaseMessage(message).transaction_number, 52, heading);
+  }
+});
+
 test('accepts list item headers with or without a colon', () => {
   for (const header of ['List Item:', 'List Item']) {
     const message = `Transaksi Beli#50\n${header}\n1. Brainrot | Ilahi | 1 Trait | 20 M/s | 10K`;

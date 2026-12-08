@@ -6,6 +6,15 @@ const MAGNITUDES = {
 };
 const TRANSACTION_NUMBER_PATTERN = /^\s*(?:T\s+)?Transaksi\s+(?:Beli(?:\s*#\s*|\s+(?:Ke\s+)?)|Ke\s+)(\d+)\s*$/i;
 
+function normalizeTransactionLine(line) {
+  return line
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/^[\s>*_~`•-]+|[\s*_~`]+$/gu, '')
+    .replace(/\u00A0/g, ' ')
+    .trim();
+}
+
 function parseIncome(value) {
   const match = value.trim().match(/^(\d+(?:[.,]\d+)?)\s*([KMBT])?\s*(?:\/\s*s)?$/i);
   if (!match) {
@@ -60,7 +69,9 @@ function parsePurchaseMessage(message) {
 
   const lines = message.replace(/\r/g, '').split('\n');
   const buyerMatch = lines.find((line) => /^\s*Pembeli\s*\((.+)\)\s*$/i.test(line));
-  const transactionMatch = lines.find((line) => TRANSACTION_NUMBER_PATTERN.test(line));
+  const transactionMatch = lines
+    .map(normalizeTransactionLine)
+    .find((line) => TRANSACTION_NUMBER_PATTERN.test(line));
   const listStart = lines.findIndex((line) => /^\s*List\s+Item\s*:?\s*$/i.test(line));
 
   if (!transactionMatch) throw new Error('Nomor transaksi tidak ditemukan.');
