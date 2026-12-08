@@ -1,21 +1,12 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { compressEvidenceImage } from '../../../../src/compress-evidence.js';
+import { normalizeFonnteMessage } from '../../../../src/normalize-fonnte-message.js';
 import { parsePurchaseMessage } from '../../../../src/parse-purchase-message.js';
 
 export const runtime = 'nodejs';
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-
-function verifySignature(rawBody, signature, appSecret) {
-  if (!signature?.startsWith('sha256=')) return false;
-  const provided = signature.slice(7);
-  if (!/^[a-f\d]{64}$/i.test(provided)) return false;
-
-  const expected = createHmac('sha256', appSecret).update(rawBody).digest();
-  const actual = Buffer.from(provided, 'hex');
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
 
 function getSupabase() {
   const url = process.env.SUPABASE_URL;
@@ -27,58 +18,41 @@ function getSupabase() {
   });
 }
 
-async function sendWhatsAppMessage(phoneNumberId, recipient, message) {
-  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
-  if (!accessToken) throw new Error('WHATSAPP_ACCESS_TOKEN belum dikonfigurasi.');
+async function sendFonnteMessage(target, inboxId, message) {
+  const token = process.env.FONNTE_TOKEN;
+  if (!token) throw new Error('FONNTE_TOKEN belum dikonfigurasi.');
 
-  const apiVersion = process.env.WHATSAPP_API_VERSION || 'v23.0';
-  const response = await fetch(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`, {
+  const payload = { target, message };
+  if (inboxId) payload.inboxid = Number(inboxId) || inboxId;
+
+  const response = await fetch('https://api.fonnte.com/send', {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${accessToken}`,
       'Content-Type': 'application/json',
+      Authorization: token,
     },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      to: recipient,
-      type: 'text',
-      text: { body: message },
-    }),
+    body: JSON.stringify(payload),
   });
 
-  if (!response.ok) {
-    throw new Error(`WhatsApp API menolak pesan dengan status ${response.status}.`);
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.status === false || result.Status === false) {
+    throw new Error(`Fonnte menolak pesan (${response.status}): ${result.reason || result.detail || 'respons tidak berhasil'}`);
   }
 }
 
-async function reply(phoneNumberId, recipient, message) {
+async function reply(message, text) {
   try {
-    await sendWhatsAppMessage(phoneNumberId, recipient, message);
+    await sendFonnteMessage(message.chatId, message.inboxId, text);
   } catch (error) {
-    console.error('Gagal mengirim balasan WhatsApp:', error.message);
+    console.error('Gagal mengirim balasan Fonnte:', error.message);
   }
 }
 
-async function getCompressedWhatsAppImage(mediaId) {
-  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
-  if (!accessToken) throw new Error('WHATSAPP_ACCESS_TOKEN belum dikonfigurasi.');
-
-  const apiVersion = process.env.WHATSAPP_API_VERSION || 'v23.0';
-  const mediaResponse = await fetch(`https://graph.facebook.com/${apiVersion}/${mediaId}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (!mediaResponse.ok) throw new Error(`Gagal mengambil metadata gambar (${mediaResponse.status}).`);
-
-  const media = await mediaResponse.json();
-  if (!ALLOWED_IMAGE_TYPES.has(media.mime_type)) throw new Error('Format gambar tidak didukung.');
-  if (Number(media.file_size) > MAX_IMAGE_BYTES) throw new Error('Ukuran gambar melebihi batas 10 MB.');
-
-  const mediaUrl = new URL(media.url);
+async function getCompressedFonnteImage(mediaUrlValue, extension) {
+  const mediaUrl = new URL(mediaUrlValue);
   if (mediaUrl.protocol !== 'https:') throw new Error('URL media tidak aman.');
 
-  const imageResponse = await fetch(mediaUrl, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const imageResponse = await fetch(mediaUrl, { signal: AbortSignal.timeout(15_000) });
   if (!imageResponse.ok) throw new Error(`Gagal mengunduh gambar (${imageResponse.status}).`);
 
   const contentLength = Number(imageResponse.headers.get('content-length'));
@@ -89,42 +63,20 @@ async function getCompressedWhatsAppImage(mediaId) {
   const original = Buffer.from(await imageResponse.arrayBuffer());
   if (original.length > MAX_IMAGE_BYTES) throw new Error('Ukuran gambar melebihi batas 10 MB.');
 
+  const extensionMimeTypes = {
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+  };
+  const originalMimeType = extensionMimeTypes[String(extension || '').replace(/^\./, '').toLowerCase()]
+    || imageResponse.headers.get('content-type')?.split(';')[0];
+  if (!ALLOWED_IMAGE_TYPES.has(originalMimeType)) throw new Error('Format gambar tidak didukung.');
+
   return {
     buffer: await compressEvidenceImage(original),
-    originalMimeType: media.mime_type,
+    originalMimeType,
   };
-}
-
-function extractIncomingMessages(payload) {
-  const incoming = [];
-  for (const entry of payload.entry || []) {
-    for (const change of entry.changes || []) {
-      const value = change.value || {};
-      const contacts = new Map((value.contacts || []).map((contact) => [
-        contact.wa_id,
-        contact.profile?.name || '',
-      ]));
-
-      for (const message of value.messages || []) {
-        if (!message.id || !message.from) continue;
-        if (message.type === 'text' && !message.text?.body) continue;
-        if (message.type === 'image' && !message.image?.id) continue;
-        if (message.type !== 'text' && message.type !== 'image') continue;
-
-        incoming.push({
-          id: message.id,
-          from: message.from,
-          type: message.type,
-          body: message.text?.body || message.image?.caption || '',
-          mediaId: message.image?.id,
-          contextId: message.context?.id,
-          phoneNumberId: value.metadata?.phone_number_id,
-          contactName: contacts.get(message.from) || '',
-        });
-      }
-    }
-  }
-  return incoming;
 }
 
 function formatHistory(transactions) {
@@ -145,7 +97,7 @@ function formatHistory(transactions) {
 }
 
 async function saveEvidence(supabase, message, transaction) {
-  const { buffer, originalMimeType } = await getCompressedWhatsAppImage(message.mediaId);
+  const { buffer, originalMimeType } = await getCompressedFonnteImage(message.mediaUrl, message.extension);
   const imageHash = createHash('sha256').update(message.id).digest('hex');
   const storagePath = `${transaction.id}/${imageHash}.webp`;
   const { error: uploadError } = await supabase.storage
@@ -173,7 +125,7 @@ async function saveEvidence(supabase, message, transaction) {
 }
 
 async function handleMessage(supabase, message) {
-  if (!message.phoneNumberId) return;
+  if (!message.chatId) return;
 
   if (message.type === 'image') {
     if (message.body.trim()) {
@@ -181,29 +133,30 @@ async function handleMessage(supabase, message) {
       try {
         parsedTransaction = parsePurchaseMessage(message.body);
       } catch (error) {
-        await reply(message.phoneNumberId, message.from, `Caption transaksi belum terbaca: ${error.message}`);
+        await reply(message, `Caption transaksi belum terbaca: ${error.message}`);
         return;
       }
 
       const { data, error } = await supabase.rpc('record_purchase_transaction', {
         p_whatsapp_message_id: message.id,
-        p_sender_phone: message.from,
-        p_buyer_name: message.contactName?.trim() || message.from,
+        p_sender_phone: message.senderPhone,
+        p_buyer_name: message.contactName || message.senderPhone,
         p_transaction_number: parsedTransaction.transaction_number,
         p_raw_message: message.body,
         p_items: parsedTransaction.items,
+        p_group_id: message.groupId,
       });
 
       if (error) {
         console.error('Gagal menyimpan transaksi dari caption foto:', error.message);
-        await reply(message.phoneNumberId, message.from, 'Transaksi belum berhasil disimpan. Coba kirim ulang nanti.');
+        await reply(message, 'Transaksi belum berhasil disimpan. Coba kirim ulang nanti.');
         return;
       }
 
       const result = Array.isArray(data) ? data[0] : data;
       if (!result?.id) {
         console.error('Supabase tidak mengembalikan ID transaksi untuk caption foto.');
-        await reply(message.phoneNumberId, message.from, 'Transaksi belum berhasil disimpan. Coba kirim ulang nanti.');
+        await reply(message, 'Transaksi belum berhasil disimpan. Coba kirim ulang nanti.');
         return;
       }
 
@@ -217,65 +170,42 @@ async function handleMessage(supabase, message) {
         const sizeKb = Math.max(1, Math.round(compressedSize / 1024));
         const savedStatus = result.duplicate ? 'sudah tercatat' : 'berhasil dicatat';
         await reply(
-          message.phoneNumberId,
-          message.from,
+          message,
           `Transaksi ke ${transaction.transaction_number} ${savedStatus} dengan ${parsedTransaction.items.length} item. Bukti tersimpan (${sizeKb} KB setelah kompresi).`,
         );
       } catch (error) {
         console.error('Gagal menyimpan bukti transaksi:', error.message);
         await reply(
-          message.phoneNumberId,
-          message.from,
+          message,
           `Transaksi ke ${transaction.transaction_number} sudah dicatat, tetapi foto belum tersimpan. Balas foto ini dengan foto bukti untuk mencoba lagi.`,
         );
       }
       return;
     }
 
-    if (!message.contextId) {
-      await reply(message.phoneNumberId, message.from, 'Tambahkan caption transaksi pada foto, atau balas (Reply) pesan transaksi dengan foto bukti.');
-      return;
-    }
-
-    const { data: transaction, error: lookupError } = await supabase
-      .from('purchase_transactions')
-      .select('id, transaction_number')
-      .eq('whatsapp_message_id', message.contextId)
-      .eq('sender_phone', message.from)
-      .maybeSingle();
-
-    if (lookupError || !transaction) {
-      if (lookupError) console.error('Gagal mencari transaksi untuk bukti gambar:', lookupError.message);
-      await reply(message.phoneNumberId, message.from, 'Transaksi tidak ditemukan. Balas pesan transaksi yang sudah berhasil dicatat dengan foto bukti.');
-      return;
-    }
-
-    try {
-      const compressedSize = await saveEvidence(supabase, message, transaction);
-      const sizeKb = Math.max(1, Math.round(compressedSize / 1024));
-      await reply(message.phoneNumberId, message.from, `Bukti gambar untuk transaksi ke ${transaction.transaction_number} tersimpan (${sizeKb} KB setelah kompresi).`);
-    } catch (error) {
-      console.error('Gagal menyimpan bukti transaksi:', error.message);
-      await reply(message.phoneNumberId, message.from, 'Bukti gambar belum berhasil disimpan. Coba lagi atau hubungi admin.');
-    }
+    await reply(message, 'Sertakan caption transaksi pada foto agar bukti dapat ditautkan ke transaksinya.');
     return;
   }
 
   if (/^riwayat$/i.test(message.body.trim())) {
-    const { data, error } = await supabase
+    let historyQuery = supabase
       .from('purchase_transactions')
       .select('buyer_name, transaction_number, created_at, purchase_items(name, mutation, trait, income_per_second, purchase_price)')
-      .eq('sender_phone', message.from)
       .order('created_at', { ascending: false })
       .limit(5);
 
+    historyQuery = message.groupId
+      ? historyQuery.eq('group_id', message.groupId)
+      : historyQuery.eq('sender_phone', message.senderPhone).is('group_id', null);
+    const { data, error } = await historyQuery;
+
     if (error) {
       console.error('Gagal membaca riwayat transaksi:', error.message);
-      await reply(message.phoneNumberId, message.from, 'Riwayat belum dapat dibaca. Coba lagi nanti.');
+      await reply(message, 'Riwayat belum dapat dibaca. Coba lagi nanti.');
       return;
     }
 
-    await reply(message.phoneNumberId, message.from, formatHistory(data || []));
+    await reply(message, formatHistory(data || []));
     return;
   }
 
@@ -283,22 +213,23 @@ async function handleMessage(supabase, message) {
   try {
     transaction = parsePurchaseMessage(message.body);
   } catch (error) {
-    await reply(message.phoneNumberId, message.from, `Format transaksi belum terbaca: ${error.message}`);
+    await reply(message, `Format transaksi belum terbaca: ${error.message}`);
     return;
   }
 
   const { data, error } = await supabase.rpc('record_purchase_transaction', {
     p_whatsapp_message_id: message.id,
-    p_sender_phone: message.from,
-    p_buyer_name: message.contactName?.trim() || message.from,
+    p_sender_phone: message.senderPhone,
+    p_buyer_name: message.contactName || message.senderPhone,
     p_transaction_number: transaction.transaction_number,
     p_raw_message: message.body,
     p_items: transaction.items,
+    p_group_id: message.groupId,
   });
 
   if (error) {
     console.error('Gagal menyimpan transaksi:', error.message);
-    await reply(message.phoneNumberId, message.from, 'Transaksi belum berhasil disimpan. Coba kirim ulang nanti.');
+    await reply(message, 'Transaksi belum berhasil disimpan. Coba kirim ulang nanti.');
     return;
   }
 
@@ -306,36 +237,41 @@ async function handleMessage(supabase, message) {
   const confirmation = result?.duplicate
     ? `Transaksi ke ${transaction.transaction_number} sudah pernah dicatat.`
     : `Transaksi ke ${transaction.transaction_number} berhasil dicatat. ${transaction.items.length} item tersimpan.`;
-  await reply(message.phoneNumberId, message.from, confirmation);
+  await reply(message, confirmation);
 }
 
-export async function GET(request) {
-  const { searchParams } = new URL(request.url);
-  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
-  const isValid = searchParams.get('hub.mode') === 'subscribe'
-    && Boolean(verifyToken)
-    && searchParams.get('hub.verify_token') === verifyToken;
-
-  return isValid
-    ? new Response(searchParams.get('hub.challenge') || '', { status: 200 })
-    : new Response('Verification failed', { status: 403 });
+export async function GET() {
+  return new Response('Fonnte webhook aktif', { status: 200 });
 }
 
 export async function POST(request) {
-  const appSecret = process.env.WHATSAPP_APP_SECRET;
-  if (!appSecret) return new Response('Webhook is not configured', { status: 503 });
-
-  const rawBody = await request.text();
-  if (!verifySignature(rawBody, request.headers.get('x-hub-signature-256'), appSecret)) {
-    return new Response('Invalid signature', { status: 401 });
+  const webhookSecret = process.env.FONNTE_WEBHOOK_SECRET;
+  if (!webhookSecret) return new Response('Webhook is not configured', { status: 503 });
+  const providedSecret = new URL(request.url).searchParams.get('secret') || '';
+  const expectedSecretBuffer = Buffer.from(webhookSecret);
+  const providedSecretBuffer = Buffer.from(providedSecret);
+  if (
+    providedSecretBuffer.length !== expectedSecretBuffer.length
+    || !timingSafeEqual(providedSecretBuffer, expectedSecretBuffer)
+  ) {
+    return new Response('Invalid webhook secret', { status: 401 });
   }
 
   let payload;
   try {
-    payload = JSON.parse(rawBody);
+    payload = await request.json();
   } catch {
     return new Response('Invalid JSON', { status: 400 });
   }
+
+  let message;
+  try {
+    message = normalizeFonnteMessage(payload);
+  } catch (error) {
+    console.error('Payload webhook Fonnte tidak valid:', error.message);
+    return Response.json({ received: true, ignored: true });
+  }
+  if (!message) return Response.json({ received: true, ignored: true });
 
   let supabase;
   try {
@@ -345,6 +281,10 @@ export async function POST(request) {
     return new Response('Webhook is not configured', { status: 503 });
   }
 
-  await Promise.all(extractIncomingMessages(payload).map((message) => handleMessage(supabase, message)));
+  try {
+    await handleMessage(supabase, message);
+  } catch (error) {
+    console.error('Gagal memproses webhook Fonnte:', error.message);
+  }
   return Response.json({ received: true });
 }

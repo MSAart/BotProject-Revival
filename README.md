@@ -1,15 +1,15 @@
 # Brainrot Purchase Logger Bot
 
-Backend webhook WhatsApp Cloud API berbasis Next.js untuk mencatat pembelian item Brainrot ke Supabase.
+Backend webhook Fonnte berbasis Next.js untuk mencatat pembelian item Brainrot ke Supabase, termasuk pesan grup.
 
 ## Menjalankan
 
-1. Salin `.env.example` menjadi `.env.local`, lalu isi kredensial Supabase dan Meta WhatsApp Cloud API. Jangan commit file yang berisi secret.
-2. Jalankan SQL migration `202612080001_create_purchase_log.sql` dan `202612080002_add_transaction_evidence.sql` di Supabase SQL Editor.
+1. Salin `.env.example` menjadi `.env.local`, lalu isi kredensial Supabase dan Fonnte. Jangan commit file yang berisi secret.
+2. Jalankan SQL migration `202612080001_create_purchase_log.sql`, `202612080002_add_transaction_evidence.sql`, dan `202612080003_add_fonnte_group_support.sql` di Supabase SQL Editor.
 3. Jalankan `npm install` lalu `npm run dev`.
-4. Atur callback URL Meta ke `https://<host>/api/whatsapp/webhook`, gunakan nilai `WHATSAPP_VERIFY_TOKEN`, lalu aktifkan subscription webhook `messages`.
+4. Di pengaturan device Fonnte, set webhook ke `https://<host>/api/whatsapp/webhook?secret=<FONNTE_WEBHOOK_SECRET>` dan aktifkan Auto Read. Pastikan device Fonnte sudah bergabung ke grup yang ingin dipakai.
 
-Webhook memverifikasi signature Meta sebelum memproses pesan. Pesan pembelian yang berhasil diurai disimpan beserta seluruh item dalam satu operasi database, dan ID pesan WhatsApp mencegah pencatatan ganda saat webhook dikirim ulang.
+Webhook memverifikasi shared secret Fonnte sebelum memproses pesan. Pesan pembelian yang berhasil diurai disimpan beserta seluruh item dalam satu operasi database. Pesan grup disimpan bersama ID grup dan nama/nomor anggota pengirim, sedangkan balasan dikirim kembali ke chat asal melalui inbox ID.
 
 ## Format pesan
 
@@ -24,7 +24,7 @@ Baris `Pembeli (Nama Kontak)` bersifat opsional. Nama pembeli disimpan dari nama
 
 ## Bukti transaksi
 
-Kirim foto dengan caption berisi format transaksi untuk mencatat transaksi dan bukti sekaligus. Baris nomor transaksi menerima format `Transaksi ke 51`, `Transaksi Beli#50`, `Transaksi Beli 50`, atau `Transaksi Beli Ke 50`. Bot juga menerima foto sebagai balasan (`Reply`) ke pesan transaksi yang sudah dicatat. Bot mengunduh foto dari WhatsApp, membatasi ukuran input 10 MB, memutar sesuai orientasi, mengecilkan sisi terpanjang hingga 1600 px, mengubahnya ke WebP, lalu menyimpan hasilnya di bucket privat Supabase Storage. Foto tanpa caption hanya disimpan jika membalas pesan transaksi yang dikenal. Bucket dan tabel metadata dibuat oleh migration bukti transaksi.
+Kirim foto dengan caption berisi format transaksi untuk mencatat transaksi dan bukti sekaligus. Baris nomor transaksi menerima format `Transaksi ke 51`, `Transaksi Beli#50`, `Transaksi Beli 50`, atau `Transaksi Beli Ke 50`. Fonnte harus mengirim URL lampiran pada webhook; fitur penerimaan attachment mengikuti dukungan paket/device Fonnte. Bot mengunduh foto, membatasi ukuran input 10 MB, memutar sesuai orientasi, mengecilkan sisi terpanjang hingga 1600 px, mengubahnya ke WebP, lalu menyimpan hasilnya di bucket privat Supabase Storage.
 
 Kirim `RIWAYAT` dari nomor WhatsApp yang sama untuk melihat lima transaksi terakhir dari nomor tersebut.
 
